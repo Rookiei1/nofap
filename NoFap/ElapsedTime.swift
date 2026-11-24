@@ -55,37 +55,40 @@ enum ElapsedTime {
         return Int(floored)
     }
 
-    static func dayText(_ days: Int) -> String {
-        let value = max(0, days)
-        if value < 1_000 {
-            return String(format: "%03d", value)
-        }
-        return String(value)
-    }
-
-    /// Vertical spine scale. Twelve days sits at 12/30, matching the approved marks +0…+30.
-    /// Longer streaks step the scale by 30 so the indicator stays on a labeled range.
-    static func spine(days: Int) -> (maximum: Int, fraction: Double, ticks: [Int]) {
-        let safe = max(0, days)
-        let maximum = max(30, ((safe + 29) / 30) * 30)
-        let step = maximum / 3
-        let fraction = min(1, Double(safe) / Double(maximum))
-        return (maximum, fraction, [0, step, step * 2, maximum])
-    }
-
-    /// Position of the red mark on the hour ruler: minutes and seconds within the current hour.
-    static func hourFraction(minutes: Int, seconds: Int) -> Double {
-        let minute = min(59, max(0, minutes))
-        let second = min(59, max(0, seconds))
-        return Double(minute * 60 + second) / 3_600
-    }
-
     static func durationText(totalSeconds: Int) -> String {
         let shown = components(
             from: Date(timeIntervalSince1970: 0),
             to: Date(timeIntervalSince1970: TimeInterval(max(0, totalSeconds)))
         )
         return "\(shown.days) 天 \(shown.clockText) · \(max(0, totalSeconds)) 秒"
+    }
+
+    static func recordDuration(totalSeconds: Int) -> String {
+        let shown = components(
+            from: Date(timeIntervalSince1970: 0),
+            to: Date(timeIntervalSince1970: TimeInterval(max(0, totalSeconds)))
+        )
+        if shown.days > 0 {
+            return "\(shown.days) 天 \(shown.clockText)"
+        }
+        return shown.clockText
+    }
+
+    static func shortSummary(totalSeconds: Int) -> String {
+        let shown = components(
+            from: Date(timeIntervalSince1970: 0),
+            to: Date(timeIntervalSince1970: TimeInterval(max(0, totalSeconds)))
+        )
+        if shown.days > 0 {
+            return shown.hours > 0 ? "\(shown.days) 天 \(shown.hours) 小时" : "\(shown.days) 天"
+        }
+        if shown.hours > 0 {
+            return shown.minutes > 0 ? "\(shown.hours) 小时 \(shown.minutes) 分" : "\(shown.hours) 小时"
+        }
+        if shown.minutes > 0 {
+            return "\(shown.minutes) 分"
+        }
+        return "\(shown.seconds) 秒"
     }
 
     static func startCaption(start: Date, now: Date, timeZone: TimeZone = .current) -> String {
@@ -98,6 +101,18 @@ enum ElapsedTime {
         let sameYear = calendar.component(.year, from: start) == calendar.component(.year, from: now)
         formatter.dateFormat = sameYear ? "MM/dd HH:mm:ss" : "yyyy/MM/dd HH:mm:ss"
         return "开始于 \(formatter.string(from: start))"
+    }
+
+    static func shortTimestamp(_ date: Date, now: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        formatter.dateFormat = sameYear ? "MM/dd HH:mm" : "yyyy/MM/dd HH:mm"
+        return formatter.string(from: date)
     }
 
     /// The next whole second after `date`. An exact whole second waits one second.

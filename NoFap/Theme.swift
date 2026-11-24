@@ -1,23 +1,13 @@
 import SwiftUI
 
 enum Obsidian {
-    static let background = Color(red: 0.02, green: 0.02, blue: 0.025)
-    static let silver = Color(red: 0.93, green: 0.94, blue: 0.96)
-    static let muted = Color(red: 0.62, green: 0.63, blue: 0.67)
-    static let faint = Color(red: 0.40, green: 0.41, blue: 0.44)
-    static let line = Color(white: 0.22)
-    static let lava = Color(red: 1.0, green: 0.16, blue: 0.11)
-    static let buttonFill = Color(red: 0.07, green: 0.07, blue: 0.082)
-
-    static let metal = LinearGradient(
-        stops: [
-            .init(color: Color(white: 0.98), location: 0.0),
-            .init(color: Color(white: 0.78), location: 0.32),
-            .init(color: Color(white: 0.94), location: 0.48),
-            .init(color: Color(white: 0.58), location: 0.74),
-            .init(color: Color(white: 0.90), location: 1.0)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
+    static let background = Color(red: 0.028, green: 0.028, blue: 0.035)
+    static let surface = Color(red: 0.072, green: 0.072, blue: 0.088)
+    static let surfaceElevated = Color(red: 0.105, green: 0.105, blue: 0.125)
+    static let primary = Color(red: 0.96, green: 0.965, blue: 0.975)
+    static let secondary = Color(red: 0.60, green: 0.61, blue: 0.64)
+    static let muted = Color(red: 0.42, green: 0.43, blue: 0.46)
+    static let divider = Color.white.opacity(0.08)
+    static let accent = Color(red: 0.95, green: 0.25, blue: 0.20)
+    static let activeDot = Color(red: 0.28, green: 0.82, blue: 0.52)
 }

@@ -148,4 +148,21 @@ final class TimerStoreTests: XCTestCase {
         XCTAssertFalse(saved.isEmpty)
         XCTAssertNotEqual(saved, Data("not json".utf8))
     }
+
+    func testDeleteArchivedRoundRemovesItemAndClearsMatchingUndo() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let store = TimerStore(directory: directory, now: start)
+        XCTAssertEqual(store.restart(at: start.addingTimeInterval(60)), .success)
+        XCTAssertEqual(store.restart(at: start.addingTimeInterval(150)), .success)
+        XCTAssertEqual(store.archive.count, 2)
+        let latestID = store.archive[1].id
+        XCTAssertTrue(store.deleteArchivedRound(id: latestID))
+        XCTAssertEqual(store.archive.count, 1)
+        XCTAssertNil(store.undo)
+        XCTAssertFalse(store.deleteArchivedRound(id: latestID))
+
+        let reloaded = TimerStore(directory: directory)
+        XCTAssertEqual(reloaded.archive.count, 1)
+        XCTAssertEqual(reloaded.archive[0].durationSeconds, 60)
+    }
 }

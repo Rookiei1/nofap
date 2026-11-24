@@ -181,6 +181,19 @@ final class TimerStore: ObservableObject {
         return .success
     }
 
+    @discardableResult
+    func deleteArchivedRound(id: UUID) -> Bool {
+        guard let index = archive.firstIndex(where: { $0.id == id }) else {
+            return false
+        }
+        archive.remove(at: index)
+        if undo?.archivedRoundID == id {
+            undo = nil
+        }
+        save()
+        return true
+    }
+
     func eraseAll(at now: Date) {
         currentStart = now
         archive = []

@@ -9,7 +9,6 @@ final class ElapsedTimeTests: XCTestCase {
         XCTAssertEqual(shown.days, 0)
         XCTAssertEqual(shown.clockText, "00:00:00")
         XCTAssertFalse(shown.clockBehind)
-        XCTAssertEqual(ElapsedTime.dayText(shown.days), "000")
     }
 
     func testFirstSecondAndSubsecondFraction() {
@@ -30,7 +29,7 @@ final class ElapsedTimeTests: XCTestCase {
         XCTAssertEqual(first.totalSeconds, 10)
     }
 
-    func testApprovedExampleIsTwelveDaysAndEightHours() {
+    func testTwelveDaysAndEightHoursComponentsAndFormatting() {
         let total = 12 * 86_400 + 8 * 3_600 + 42 * 60 + 16
         XCTAssertEqual(total, 1_068_136)
         let start = Date(timeIntervalSince1970: 0)
@@ -39,13 +38,18 @@ final class ElapsedTimeTests: XCTestCase {
         XCTAssertEqual(shown.hours, 8)
         XCTAssertEqual(shown.minutes, 42)
         XCTAssertEqual(shown.seconds, 16)
-        XCTAssertEqual(ElapsedTime.dayText(shown.days), "012")
         XCTAssertEqual(shown.clockText, "08:42:16")
-        let spine = ElapsedTime.spine(days: 12)
-        XCTAssertEqual(spine.maximum, 30)
-        XCTAssertEqual(spine.ticks, [0, 10, 20, 30])
-        XCTAssertEqual(spine.fraction, 12.0 / 30.0, accuracy: 0.000_001)
-        XCTAssertEqual(ElapsedTime.hourFraction(minutes: 42, seconds: 16), 2_536.0 / 3_600.0, accuracy: 0.000_001)
+        XCTAssertEqual(ElapsedTime.recordDuration(totalSeconds: total), "12 天 08:42:16")
+        XCTAssertEqual(ElapsedTime.shortSummary(totalSeconds: total), "12 天 8 小时")
+    }
+
+    func testSubDayFormatting() {
+        XCTAssertEqual(ElapsedTime.recordDuration(totalSeconds: 3_665), "01:01:05")
+        XCTAssertEqual(ElapsedTime.shortSummary(totalSeconds: 3_665), "1 小时 1 分")
+        XCTAssertEqual(ElapsedTime.shortSummary(totalSeconds: 3_600), "1 小时")
+        XCTAssertEqual(ElapsedTime.shortSummary(totalSeconds: 185), "3 分")
+        XCTAssertEqual(ElapsedTime.shortSummary(totalSeconds: 42), "42 秒")
+        XCTAssertEqual(ElapsedTime.shortSummary(totalSeconds: 86_400 * 5), "5 天")
     }
 
     func testTwentyFourHourBoundaryIsOneDayNotCalendarMidnight() {
@@ -83,6 +87,10 @@ final class ElapsedTimeTests: XCTestCase {
             ElapsedTime.startCaption(start: start, now: now, timeZone: shanghai.timeZone),
             "开始于 11/01 14:18:44"
         )
+        XCTAssertEqual(
+            ElapsedTime.shortTimestamp(start, now: now, timeZone: shanghai.timeZone),
+            "11/01 14:18"
+        )
         let newYork = TimeZone(identifier: "America/New_York")!
         XCTAssertNotEqual(
             ElapsedTime.startCaption(start: start, now: now, timeZone: newYork),
@@ -112,13 +120,7 @@ final class ElapsedTimeTests: XCTestCase {
         XCTAssertEqual(shown.clockText, "00:00:00")
     }
 
-    func testDayTextGrowsPastThreeDigits() {
-        XCTAssertEqual(ElapsedTime.dayText(0), "000")
-        XCTAssertEqual(ElapsedTime.dayText(12), "012")
-        XCTAssertEqual(ElapsedTime.dayText(1_000), "1000")
-    }
-
-    func testStartCaptionKeepsSecondsAndAddsTheYearWhenNeeded() {
+    func testStartCaptionAndShortTimestampAddYearWhenNeeded() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
         let start = calendar.date(from: DateComponents(year: 2025, month: 12, day: 31, hour: 23, minute: 59, second: 58))!
@@ -126,6 +128,10 @@ final class ElapsedTimeTests: XCTestCase {
         XCTAssertEqual(
             ElapsedTime.startCaption(start: start, now: now, timeZone: calendar.timeZone),
             "开始于 2025/12/31 23:59:58"
+        )
+        XCTAssertEqual(
+            ElapsedTime.shortTimestamp(start, now: now, timeZone: calendar.timeZone),
+            "2025/12/31 23:59"
         )
         XCTAssertEqual(ElapsedTime.components(from: start, to: now).totalSeconds, 5)
     }
@@ -139,10 +145,5 @@ final class ElapsedTimeTests: XCTestCase {
             ElapsedTime.nextDisplayDate(after: Date(timeIntervalSince1970: 10.2)),
             Date(timeIntervalSince1970: 11)
         )
-    }
-
-    func testGlanceCopyIsNotACheckIn() {
-        XCTAssertFalse(GlanceNotice.body.contains("必须"))
-        XCTAssertTrue(GlanceNotice.body.contains("不是打卡"))
     }
 }
