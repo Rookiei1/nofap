@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NF — Support / 技术支持</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070709;
+      --surface: #121216;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f5f6f8;
+      --muted: #9a9da5;
+      --accent: #47d185;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 48px 24px 64px;
+    }
+    .brand {
+      letter-spacing: 0.25em;
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    h1 { font-size: 28px; margin: 12px 0 8px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-top: 20px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    h2 { font-size: 17px; margin: 0 0 8px; }
+    p { margin: 0 0 10px; color: var(--muted); }
+    p:last-child { margin-bottom: 0; }
+    ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+    footer { margin-top: 32px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">NF</div>
+    <h1>技术支持 / Support</h1>
+    <p>极简 iPhone 秒级持续计时与冲动观察工具。无账号、无广告、纯本地存储。</p>
+
+    <section class="card">
+      <h2>常见问题（FAQ）</h2>
+      <ul>
+        <li><strong>数据保存在哪里？</strong> 所有计时起点、归档记录与冲动观察仅保存在你设备本机的应用沙盒目录内，不会上传至任何服务器。</li>
+        <li><strong>如何备份或迁移数据？</strong> 打开应用右上角「•••」菜单，点击「导出数据 (JSON)」即可导出完整本地记录。</li>
+        <li><strong>联系与反馈：</strong> 如在使用过程中遇到问题，请在 GitHub 仓库提交 Issue：<a href="https://github.com/Rookiei1/nofap/issues">github.com/Rookiei1/nofap/issues</a>。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>English Summary</h2>
+      <p>NF is a minimal, offline-only habit timer and urge observation log for iPhone. No account, ads, analytics, or network requests are used.</p>
+      <p>To back up your records, tap the top-right <strong>•••</strong> menu and choose <strong>导出数据 (JSON)</strong>. For support, open an issue at <a href="https://github.com/Rookiei1/nofap/issues">github.com/Rookiei1/nofap/issues</a>.</p>
+    </section>
+
+    <footer>
+      <a href="./privacy.html">隐私政策 / Privacy Policy</a>
+    </footer>
+  </main>
+</body>
+</html>
