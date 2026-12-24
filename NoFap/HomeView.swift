@@ -182,17 +182,21 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showingUrgeLogger) {
-            UrgeEditorSheet(existing: nil) { outcome, intensity, triggers, note in
-                store.logUrge(
-                    at: Date(),
-                    intensity: intensity,
-                    triggers: triggers,
-                    note: note,
-                    outcome: outcome
-                )
-                statusMessage = outcome == .resisted ? "已记录这次扛住的冲动。" : "已记录这次反扑，计时未改动。"
-                showingUrgeLogger = false
-            } onDelete: nil
+            UrgeEditorSheet(
+                existing: nil,
+                onSave: { outcome, intensity, triggers, note in
+                    store.logUrge(
+                        at: Date(),
+                        intensity: intensity,
+                        triggers: triggers,
+                        note: note,
+                        outcome: outcome
+                    )
+                    statusMessage = outcome == .resisted ? "已记录这次扛住的冲动。" : "已记录这次反扑，计时未改动。"
+                    showingUrgeLogger = false
+                },
+                onDelete: nil
+            )
         }
         .sheet(item: $editingRound) { round in
             RoundReviewSheet(round: round) { triggers, note, intensity in
