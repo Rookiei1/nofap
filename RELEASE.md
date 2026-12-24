@@ -12,7 +12,7 @@
 | Bundle ID | `com.rookiei1.nofap` |
 | SKU | `nofap-iphone-001` |
 | Scheme | NoFap |
-| 营销版本 | 1.1.0 |
+| 营销版本 | 1.2.0 |
 | 签名目标 | 只有 iPhone 应用 NoFap。测试包不签名上传 |
 | 能力 | 无。可选的本地通知不是能力项，也不是每日打卡 |
 | 加密 | 不使用自有加密。`ITSAppUsesNonExemptEncryption` 为 NO |

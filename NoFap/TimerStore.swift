@@ -1,11 +1,68 @@
 import Combine
 import Foundation
 
+enum TriggerTags {
+    static let presets: [String] = [
+        "深夜", "独自", "压力", "无聊", "社媒", "刚松懈", "失眠", "生理"
+    ]
+
+    static func normalize(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in raw {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
+            seen.insert(trimmed)
+            result.append(trimmed)
+            if result.count == 12 {
+                break
+            }
+        }
+        return result
+    }
+
+    static func normalizeNote(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func clampIntensity(_ value: Int) -> Int {
+        min(5, max(1, value))
+    }
+}
+
 struct ArchivedRound: Codable, Equatable, Identifiable {
     var id: UUID
     var startedAt: Date
     var endedAt: Date
     var durationSeconds: Int
+    var triggers: [String]? = nil
+    var note: String? = nil
+    var intensity: Int? = nil
+}
+
+enum UrgeOutcome: String, Codable, Equatable, CaseIterable, Identifiable {
+    case resisted
+    case slipped
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .resisted: return "扛住了"
+        case .slipped: return "没扛住"
+        }
+    }
+}
+
+struct UrgeEvent: Codable, Equatable, Identifiable {
+    var id: UUID
+    var occurredAt: Date
+    var intensity: Int
+    var triggers: [String]
+    var note: String?
+    var outcome: UrgeOutcome
 }
 
 struct UndoRestart: Codable, Equatable {
@@ -25,6 +82,52 @@ struct TimerStatistics: Equatable {
     var currentSeconds: Int
     var longestSeconds: Int
     var rounds: Int
+}
+
+enum TimeBucket: String, CaseIterable, Identifiable, Equatable {
+    case morning = "清晨 05–09"
+    case daytime = "白天 09–18"
+    case evening = "晚间 18–22"
+    case lateNight = "深夜 22–05"
+
+    var id: String { rawValue }
+
+    static func from(date: Date, timeZone: TimeZone = .current) -> TimeBucket {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let hour = calendar.component(.hour, from: date)
+        switch hour {
+        case 5..<9: return .morning
+        case 9..<18: return .daytime
+        case 18..<22: return .evening
+        default: return .lateNight
+        }
+    }
+}
+
+struct TagCount: Equatable, Identifiable {
+    let tag: String
+    let count: Int
+    var id: String { tag }
+}
+
+struct BucketCount: Equatable, Identifiable {
+    let bucket: TimeBucket
+    let count: Int
+    var id: TimeBucket { bucket }
+}
+
+struct ReboundInsights: Equatable {
+    let relapseCount: Int
+    let averageArchivedSeconds: Int?
+    let urgeCount: Int
+    let resistedCount: Int
+    let peakBucket: BucketCount?
+    let topTriggers: [TagCount]
+
+    var hasAnyData: Bool {
+        relapseCount > 0 || urgeCount > 0
+    }
 }
 
 enum TimerRefusal: Equatable {
@@ -47,6 +150,7 @@ private struct PersistedTimer: Codable {
     var reminderEnabled: Bool
     var reminderHour: Int
     var reminderMinute: Int
+    var urgeEvents: [UrgeEvent]? = nil
 }
 
 enum TimerFiles {
@@ -64,9 +168,11 @@ enum TimerFiles {
 }
 
 /// Local streak clock. The displayed length is always `now - currentStart`, never an incremented counter.
+/// Persisted format stays `version: 1` with optional fields so 1.0.0 and 1.1.0 saves load untouched.
 final class TimerStore: ObservableObject {
     @Published private(set) var currentStart: Date
     @Published private(set) var archive: [ArchivedRound]
+    @Published private(set) var urgeEvents: [UrgeEvent]
     @Published private(set) var undo: UndoRestart?
     @Published private(set) var adjustments: [StartAdjustment]
     @Published var reminderEnabled: Bool
@@ -95,6 +201,7 @@ final class TimerStore: ObservableObject {
         self.fileURL = directory.appendingPathComponent("timer.json")
         self.currentStart = now
         self.archive = []
+        self.urgeEvents = []
         self.undo = nil
         self.adjustments = []
         self.reminderEnabled = false
@@ -126,18 +233,91 @@ final class TimerStore: ObservableObject {
         )
     }
 
+    func insights(timeZone: TimeZone = .current) -> ReboundInsights {
+        var bucketCounts: [TimeBucket: Int] = [:]
+        var tagCounts: [String: Int] = [:]
+
+        for round in archive {
+            let bucket = TimeBucket.from(date: round.endedAt, timeZone: timeZone)
+            bucketCounts[bucket, default: 0] += 1
+            for tag in round.triggers ?? [] {
+                tagCounts[tag, default: 0] += 1
+            }
+        }
+
+        for event in urgeEvents {
+            let bucket = TimeBucket.from(date: event.occurredAt, timeZone: timeZone)
+            bucketCounts[bucket, default: 0] += 1
+            for tag in event.triggers {
+                tagCounts[tag, default: 0] += 1
+            }
+        }
+
+        let bucketOrder = Dictionary(uniqueKeysWithValues: TimeBucket.allCases.enumerated().map { ($1, $0) })
+        let peakBucket = bucketCounts
+            .sorted { lhs, rhs in
+                if lhs.value != rhs.value {
+                    return lhs.value > rhs.value
+                }
+                return (bucketOrder[lhs.key] ?? 0) < (bucketOrder[rhs.key] ?? 0)
+            }
+            .first
+            .map { BucketCount(bucket: $0.key, count: $0.value) }
+
+        let topTriggers = tagCounts
+            .sorted { lhs, rhs in
+                if lhs.value != rhs.value {
+                    return lhs.value > rhs.value
+                }
+                return lhs.key < rhs.key
+            }
+            .prefix(3)
+            .map { TagCount(tag: $0.key, count: $0.value) }
+
+        let averageArchivedSeconds: Int?
+        if archive.isEmpty {
+            averageArchivedSeconds = nil
+        } else {
+            let total = archive.reduce(Int64(0)) { $0 + Int64(max(0, $1.durationSeconds)) }
+            let mean = total / Int64(archive.count)
+            averageArchivedSeconds = Int(min(Int64(Int.max), mean))
+        }
+
+        let resistedCount = urgeEvents.filter { $0.outcome == .resisted }.count
+
+        return ReboundInsights(
+            relapseCount: archive.count,
+            averageArchivedSeconds: averageArchivedSeconds,
+            urgeCount: urgeEvents.count,
+            resistedCount: resistedCount,
+            peakBucket: peakBucket,
+            topTriggers: topTriggers
+        )
+    }
+
     /// Archive the open round and start again at the confirmation instant.
     @discardableResult
-    func restart(at now: Date) -> TimerResult {
+    func restart(
+        at now: Date,
+        triggers: [String] = [],
+        note: String? = nil,
+        intensity: Int? = nil
+    ) -> TimerResult {
         if now < currentStart {
             return .refused(.clockBehind)
         }
         let duration = ElapsedTime.wholeSeconds(now.timeIntervalSince(currentStart))
+        let cleanTags = TriggerTags.normalize(triggers)
+        let cleanNote = TriggerTags.normalizeNote(note)
+        let cleanIntensity = intensity.map(TriggerTags.clampIntensity)
         let round = ArchivedRound(
             id: UUID(),
             startedAt: currentStart,
             endedAt: now,
-            durationSeconds: duration
+            durationSeconds: duration,
+            triggers: cleanTags.isEmpty ? nil : cleanTags,
+            note: cleanNote,
+            intensity: cleanIntensity
         )
         archive.append(round)
         undo = UndoRestart(
@@ -148,6 +328,76 @@ final class TimerStore: ObservableObject {
         currentStart = now
         save()
         return .success
+    }
+
+    /// Update only reflection metadata on an archived round; timestamps and duration never change.
+    @discardableResult
+    func updateArchivedRound(
+        id: UUID,
+        triggers: [String],
+        note: String?,
+        intensity: Int?
+    ) -> Bool {
+        guard let index = archive.firstIndex(where: { $0.id == id }) else {
+            return false
+        }
+        let cleanTags = TriggerTags.normalize(triggers)
+        archive[index].triggers = cleanTags.isEmpty ? nil : cleanTags
+        archive[index].note = TriggerTags.normalizeNote(note)
+        archive[index].intensity = intensity.map(TriggerTags.clampIntensity)
+        save()
+        return true
+    }
+
+    /// Record an urge/rebound event without changing the running clock, archive, or undo state.
+    @discardableResult
+    func logUrge(
+        at now: Date,
+        intensity: Int,
+        triggers: [String],
+        note: String?,
+        outcome: UrgeOutcome = .resisted
+    ) -> UrgeEvent {
+        let event = UrgeEvent(
+            id: UUID(),
+            occurredAt: now,
+            intensity: TriggerTags.clampIntensity(intensity),
+            triggers: TriggerTags.normalize(triggers),
+            note: TriggerTags.normalizeNote(note),
+            outcome: outcome
+        )
+        urgeEvents.append(event)
+        save()
+        return event
+    }
+
+    @discardableResult
+    func updateUrgeEvent(
+        id: UUID,
+        intensity: Int,
+        triggers: [String],
+        note: String?,
+        outcome: UrgeOutcome
+    ) -> Bool {
+        guard let index = urgeEvents.firstIndex(where: { $0.id == id }) else {
+            return false
+        }
+        urgeEvents[index].intensity = TriggerTags.clampIntensity(intensity)
+        urgeEvents[index].triggers = TriggerTags.normalize(triggers)
+        urgeEvents[index].note = TriggerTags.normalizeNote(note)
+        urgeEvents[index].outcome = outcome
+        save()
+        return true
+    }
+
+    @discardableResult
+    func deleteUrgeEvent(id: UUID) -> Bool {
+        guard let index = urgeEvents.firstIndex(where: { $0.id == id }) else {
+            return false
+        }
+        urgeEvents.remove(at: index)
+        save()
+        return true
     }
 
     /// Put the latest restart back. Elapsed time again includes the gap, because the original start is restored.
@@ -197,6 +447,7 @@ final class TimerStore: ObservableObject {
     func eraseAll(at now: Date) {
         currentStart = now
         archive = []
+        urgeEvents = []
         undo = nil
         adjustments = []
         reminderEnabled = false
@@ -223,7 +474,8 @@ final class TimerStore: ObservableObject {
             adjustments: adjustments,
             reminderEnabled: reminderEnabled,
             reminderHour: reminderHour,
-            reminderMinute: reminderMinute
+            reminderMinute: reminderMinute,
+            urgeEvents: urgeEvents.isEmpty ? nil : urgeEvents
         )
     }
 
@@ -236,6 +488,7 @@ final class TimerStore: ObservableObject {
         }
         currentStart = state.currentStart
         archive = state.archive
+        urgeEvents = state.urgeEvents ?? []
         undo = state.undo
         adjustments = state.adjustments
         reminderEnabled = state.reminderEnabled
