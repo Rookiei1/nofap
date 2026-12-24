@@ -57,6 +57,7 @@ private struct ExportFileItem: Identifiable {
 
 struct HomeView: View {
     @ObservedObject var store: TimerStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var restartSnapshot: ElapsedComponents?
     @State private var showingUrgeLogger = false
@@ -83,28 +84,51 @@ struct HomeView: View {
                 let components = store.components(at: now)
                 let stats = store.statistics(at: now)
                 let insights = store.insights()
-                ScrollView {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            topBar
+                            heroSection(components: components, now: now)
+                                .padding(.top, 20)
+                                .padding(.bottom, 24)
+                            Rectangle()
+                                .fill(Obsidian.divider)
+                                .frame(height: 0.5)
+                            if insights.hasAnyData {
+                                insightsSection(insights: insights)
+                                    .padding(.top, 18)
+                                    .padding(.bottom, 4)
+                            }
+                            recordsSection(stats: stats, now: now, scrollInternally: false)
+                                .padding(.top, 18)
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
+                    }
+                    .scrollIndicators(.hidden)
+                } else {
                     VStack(spacing: 0) {
                         topBar
                         heroSection(components: components, now: now)
-                            .padding(.top, 28)
-                            .padding(.bottom, 30)
+                            .padding(.top, 14)
+                            .padding(.bottom, 20)
                         Rectangle()
                             .fill(Obsidian.divider)
                             .frame(height: 0.5)
                         if insights.hasAnyData {
                             insightsSection(insights: insights)
-                                .padding(.top, 22)
-                                .padding(.bottom, 6)
+                                .padding(.top, 16)
+                                .padding(.bottom, 2)
                         }
-                        recordsSection(stats: stats, now: now)
-                            .padding(.top, 22)
+                        recordsSection(stats: stats, now: now, scrollInternally: true)
+                            .padding(.top, 16)
+                            .frame(maxHeight: .infinity, alignment: .top)
                     }
                     .padding(.horizontal, 24)
                     .padding(.top, 8)
-                    .padding(.bottom, 36)
+                    .padding(.bottom, 12)
                 }
-                .scrollIndicators(.hidden)
             }
         }
         .alert("清除全部记录", isPresented: $confirmingErase) {
@@ -521,7 +545,8 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -578,9 +603,9 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func recordsSection(stats: TimerStatistics, now: Date) -> some View {
+    private func recordsSection(stats: TimerStatistics, now: Date, scrollInternally: Bool) -> some View {
         let items = timelineItems()
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("记录")
@@ -621,34 +646,71 @@ struct HomeView: View {
                             .stroke(Obsidian.divider, lineWidth: 0.5)
                     )
                     .accessibilityIdentifier("empty-records")
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(items) { item in
-                        switch item.kind {
-                        case .round(let number, let round):
-                            recordRow(round, number: number, now: now)
-                        case .urge(let event):
-                            urgeRow(event, now: now)
-                        }
-                        if item.id != items.last?.id {
-                            Rectangle()
-                                .fill(Obsidian.divider)
-                                .frame(height: 0.5)
-                                .padding(.leading, 16)
-                        }
-                    }
+                if scrollInternally {
+                    Spacer(minLength: 0)
                 }
+            } else if scrollInternally {
+                ScrollView {
+                    recordsListContent(items: items, now: now, lazy: true)
+                }
+                .scrollIndicators(.hidden)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Obsidian.surface)
                 )
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(Obsidian.divider, lineWidth: 0.5)
                 )
+            } else {
+                recordsListContent(items: items, now: now, lazy: false)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Obsidian.surface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Obsidian.divider, lineWidth: 0.5)
+                    )
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: scrollInternally ? .infinity : nil, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private func recordsListContent(items: [TimelineItem], now: Date, lazy: Bool) -> some View {
+        let lastID = items.last?.id
+        if lazy {
+            LazyVStack(spacing: 0) {
+                ForEach(items) { item in
+                    timelineRowView(item, isLast: item.id == lastID, now: now)
+                }
+            }
+        } else {
+            VStack(spacing: 0) {
+                ForEach(items) { item in
+                    timelineRowView(item, isLast: item.id == lastID, now: now)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func timelineRowView(_ item: TimelineItem, isLast: Bool, now: Date) -> some View {
+        switch item.kind {
+        case .round(let number, let round):
+            recordRow(round, number: number, now: now)
+        case .urge(let event):
+            urgeRow(event, now: now)
+        }
+        if !isLast {
+            Rectangle()
+                .fill(Obsidian.divider)
+                .frame(height: 0.5)
+                .padding(.leading, 16)
+        }
     }
 
     private var filterBar: some View {
