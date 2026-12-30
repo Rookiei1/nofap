@@ -74,6 +74,7 @@ struct HomeView: View {
     @State private var hideUndoHint = false
     @State private var filter: RecordFilter = .all
     @State private var exportItem: ExportFileItem?
+    @State private var showingTrendAnalysis = false
 
     var body: some View {
         ZStack {
@@ -84,6 +85,7 @@ struct HomeView: View {
                 let components = store.components(at: now)
                 let stats = store.statistics(at: now)
                 let insights = store.insights()
+                let trend = store.trendSnapshot(at: now)
                 if dynamicTypeSize.isAccessibilitySize {
                     ScrollView {
                         VStack(spacing: 0) {
@@ -95,9 +97,11 @@ struct HomeView: View {
                                 .fill(Obsidian.divider)
                                 .frame(height: 0.5)
                             if insights.hasAnyData {
-                                insightsSection(insights: insights)
-                                    .padding(.top, 18)
-                                    .padding(.bottom, 4)
+                                CompactTrendCard(snapshot: trend, insights: insights) {
+                                    showingTrendAnalysis = true
+                                }
+                                .padding(.top, 18)
+                                .padding(.bottom, 4)
                             }
                             recordsSection(stats: stats, now: now, scrollInternally: false)
                                 .padding(.top, 18)
@@ -117,12 +121,14 @@ struct HomeView: View {
                             .fill(Obsidian.divider)
                             .frame(height: 0.5)
                         if insights.hasAnyData {
-                            insightsSection(insights: insights)
-                                .padding(.top, 16)
-                                .padding(.bottom, 2)
+                            CompactTrendCard(snapshot: trend, insights: insights) {
+                                showingTrendAnalysis = true
+                            }
+                            .padding(.top, 14)
+                            .padding(.bottom, 2)
                         }
                         recordsSection(stats: stats, now: now, scrollInternally: true)
-                            .padding(.top, 16)
+                            .padding(.top, 14)
                             .frame(maxHeight: .infinity, alignment: .top)
                     }
                     .padding(.horizontal, 24)
@@ -251,15 +257,30 @@ struct HomeView: View {
         .sheet(item: $exportItem) { item in
             ShareSheet(items: [item.url])
         }
+        .sheet(isPresented: $showingTrendAnalysis) {
+            TrendAnalysisSheet(store: store)
+        }
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 4) {
             Text("NF")
                 .font(.system(size: 16, weight: .semibold))
                 .tracking(3)
                 .foregroundStyle(Obsidian.secondary)
             Spacer()
+            Button {
+                showingTrendAnalysis = true
+            } label: {
+                Image(systemName: "chart.xyaxis.line")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(Obsidian.waveLine.opacity(0.9))
+                    .frame(width: 40, height: 44, alignment: .center)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("趋势分析")
+            .accessibilityIdentifier("open-trend-button")
             Menu {
                 Button {
                     openStartEditor()
@@ -476,131 +497,6 @@ struct HomeView: View {
             .padding(.vertical, 10)
             .background(Obsidian.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-    }
-
-    private func insightsSection(insights: ReboundInsights) -> some View {
-        let cells = buildInsightCells(insights: insights)
-        return VStack(alignment: .leading, spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("观察")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Obsidian.primary)
-                    Spacer()
-                    Text("基于本机记录汇总")
-                        .font(.caption)
-                        .foregroundStyle(Obsidian.muted)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("观察")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Obsidian.primary)
-                    Text("基于本机记录汇总")
-                        .font(.caption)
-                        .foregroundStyle(Obsidian.muted)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 12) {
-                if cells.count >= 2 {
-                    ViewThatFits(in: .horizontal) {
-                        LazyVGrid(
-                            columns: [
-                                GridItem(.flexible(), spacing: 12, alignment: .topLeading),
-                                GridItem(.flexible(), spacing: 12, alignment: .topLeading)
-                            ],
-                            alignment: .leading,
-                            spacing: 12
-                        ) {
-                            ForEach(cells) { cell in
-                                insightCellView(cell)
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(cells) { cell in
-                                insightCellView(cell)
-                            }
-                        }
-                    }
-                } else if let only = cells.first {
-                    insightCellView(only)
-                }
-
-                if !insights.topTriggers.isEmpty {
-                    Rectangle()
-                        .fill(Obsidian.divider)
-                        .frame(height: 0.5)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("高频触发")
-                            .font(.caption)
-                            .foregroundStyle(Obsidian.muted)
-                        Text(
-                            insights.topTriggers
-                                .map { "\($0.tag) \($0.count)" }
-                                .joined(separator: "  ·  ")
-                        )
-                        .font(.subheadline.weight(.medium).monospacedDigit())
-                        .foregroundStyle(Obsidian.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Obsidian.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Obsidian.divider, lineWidth: 0.5)
-            )
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("insights-card")
-    }
-
-    private func buildInsightCells(insights: ReboundInsights) -> [InsightCell] {
-        var cells: [InsightCell] = []
-        if let average = insights.averageArchivedSeconds {
-            cells.append(
-                InsightCell(
-                    label: "平均每轮",
-                    value: ElapsedTime.shortSummary(totalSeconds: average)
-                )
-            )
-        }
-        if insights.urgeCount > 0 {
-            cells.append(
-                InsightCell(
-                    label: "扛住冲动",
-                    value: "\(insights.resistedCount) / \(insights.urgeCount) 次"
-                )
-            )
-        }
-        if let peak = insights.peakBucket {
-            cells.append(
-                InsightCell(
-                    label: "高发时段",
-                    value: "\(peak.bucket.rawValue) · \(peak.count) 次"
-                )
-            )
-        }
-        return cells
-    }
-
-    private func insightCellView(_ cell: InsightCell) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(cell.label)
-                .font(.caption)
-                .foregroundStyle(Obsidian.muted)
-            Text(cell.value)
-                .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(Obsidian.primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func recordsSection(stats: TimerStatistics, now: Date, scrollInternally: Bool) -> some View {
@@ -972,12 +868,6 @@ struct HomeView: View {
             statusMessage = "导出失败，请稍后再试。"
         }
     }
-}
-
-private struct InsightCell: Identifiable {
-    let label: String
-    let value: String
-    var id: String { label }
 }
 
 private struct RestartReviewSheet: View {

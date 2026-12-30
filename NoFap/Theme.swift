@@ -10,4 +10,6 @@ enum Obsidian {
     static let divider = Color.white.opacity(0.08)
     static let accent = Color(red: 0.95, green: 0.25, blue: 0.20)
     static let activeDot = Color(red: 0.28, green: 0.82, blue: 0.52)
+    static let waveLine = Color(red: 0.34, green: 0.86, blue: 0.62)
+    static let waveTrend = Color(red: 0.94, green: 0.76, blue: 0.42)
 }

@@ -295,6 +295,21 @@ final class TimerStore: ObservableObject {
         )
     }
 
+    func trendSnapshot(
+        at now: Date,
+        range: TrendTimeRange = .all,
+        timeZone: TimeZone = .current
+    ) -> TrendSnapshot {
+        TrendAnalytics.build(
+            currentStart: currentStart,
+            archive: archive,
+            urgeEvents: urgeEvents,
+            now: now,
+            range: range,
+            timeZone: timeZone
+        )
+    }
+
     /// Archive the open round and start again at the confirmation instant.
     @discardableResult
     func restart(

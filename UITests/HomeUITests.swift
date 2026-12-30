@@ -60,4 +60,37 @@ final class HomeUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["restart-button"].waitForExistence(timeout: 4))
     }
+
+    func testTrendAnalysisSheetOpensAndSwitchesWaveModes() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-NoFapUseTemporaryStore", "-NoFapOffsetSeconds", "432000"]
+        app.launch()
+
+        // Create one archived round so the compact wave card appears on home
+        let restart = app.buttons["restart-button"]
+        XCTAssertTrue(restart.waitForExistence(timeout: 8))
+        restart.tap()
+        let confirm = app.buttons["confirm-restart-button"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
+
+        let openTrend = app.buttons["open-trend-button"]
+        XCTAssertTrue(openTrend.waitForExistence(timeout: 4))
+        openTrend.tap()
+
+        XCTAssertTrue(app.navigationBars["趋势分析"].waitForExistence(timeout: 4))
+        let timelineTab = app.buttons["trend-mode-时间起伏"]
+        XCTAssertTrue(timelineTab.waitForExistence(timeout: 4))
+        timelineTab.tap()
+
+        let hourlyTab = app.buttons["trend-mode-24h 节律"]
+        XCTAssertTrue(hourlyTab.waitForExistence(timeout: 4))
+        hourlyTab.tap()
+
+        let close = app.buttons["close-trend-button"]
+        XCTAssertTrue(close.waitForExistence(timeout: 4))
+        close.tap()
+
+        XCTAssertTrue(app.buttons["restart-button"].waitForExistence(timeout: 4))
+    }
 }
